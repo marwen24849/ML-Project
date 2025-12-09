@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FILMNOVA – Films Groupés par IA</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-film me-2"></i>
+                <span class="brand-name">FILMNOVA</span>
+                <span class="brand-sub">AI Clustering</span>
+            </a>
+            
+            <div class="navbar-nav ms-auto">
+                <div class="model-status">
+                    <i class="fas fa-circle {{ 'status-active' if model_info.loaded else 'status-inactive' }} me-2"></i>
+                    Modèle K-Means 
+                    <span class="model-details">({{ model_info.n_clusters }} clusters)</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-8">
+                    <h1 class="hero-title">
+                        <i class="fas fa-robot me-3"></i>
+                        Découvrez vos films regroupés par Intelligence Artificielle
+                    </h1>
+                    <p class="hero-subtitle">
+                        Notre modèle K-Means analyse {{ model_info.features_count }} caractéristiques 
+                        pour organiser les films en groupes cohérents
+                    </p>
+                    
+                    <div class="stats-container">
+                        <div class="stat-card">
+                            <div class="stat-number">{{ total_movies }}</div>
+                            <div class="stat-label">Films analysés</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">{{ grouped|length }}</div>
+                            <div class="stat-label">Clusters identifiés</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">{{ model_info.features_count }}</div>
+                            <div class="stat-label">Caractéristiques</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4">
+                    <div class="info-card">
+                        <h4><i class="fas fa-info-circle me-2"></i>Comment ça marche ?</h4>
+                        <p>Le modèle analyse chaque film selon ses notes, votes et genres, puis les regroupe en clusters similaires.</p>
+                        <div class="tech-badges">
+                            <span class="tech-badge">K-Means</span>
+                            <span class="tech-badge">Scikit-learn</span>
+                            <span class="tech-badge">Flask</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container main-container">
+        {% if not grouped %}
+            <div class="alert alert-warning text-center">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                Aucun film à afficher pour le moment.
+            </div>
+        {% else %}
+            <!-- Cluster Navigation -->
+            <div class="cluster-nav">
+                <div class="cluster-nav-header">
+                    <h3><i class="fas fa-layer-group me-2"></i>Navigation par Cluster</h3>
+                </div>
+                <div class="cluster-buttons">
+                    {% for cluster_id, cluster_data in grouped.items() %}
+                    <a href="#cluster-{{ cluster_id }}" class="cluster-btn" 
+                       style="--cluster-color: {{ cluster_data.color }}">
+                        <span class="cluster-badge">{{ cluster_id }}</span>
+                        <span class="cluster-name">{{ cluster_data.name.split(' ')[0] }}</span>
+                        <span class="movie-count">{{ cluster_data.movies|length }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Clusters -->
+            {% for cluster_id, cluster_data in grouped.items() %}
+            <div class="cluster-section" id="cluster-{{ cluster_id }}">
+                <div class="cluster-header" style="--cluster-color: {{ cluster_data.color }}">
+                    <div class="cluster-icon-container">
+                        <i class="fas fa-layer-group cluster-icon"></i>
+                    </div>
+                    <div class="cluster-info">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <h2 class="cluster-title">{{ cluster_data.name }}</h2>
+                                <p class="cluster-description">{{ cluster_data.description }}</p>
+                            </div>
+                            <div class="cluster-stats">
+                                <span class="stat">
+                                    <i class="fas fa-film me-1"></i>
+                                    {{ cluster_data.movies|length }} films
+                                </span>
+                                <span class="stat">
+                                    <i class="fas fa-star me-1"></i>
+                                    Note moyenne: {{ "%.1f"|format(cluster_data.movies|map(attribute='rating')|sum / cluster_data.movies|length) }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="movies-grid">
+                    {% for film in cluster_data.movies %}
+                    <div class="movie-card" data-movie-id="{{ film.movieId }}">
+                        <div class="movie-card-inner">
+                            <!-- Poster avec effet hover -->
+                            <div class="poster-container">
+                                <img src="{{ film.poster }}" 
+                                     alt="{{ film.title }}" 
+                                     class="movie-poster"
+                                     onerror="this.src='https://via.placeholder.com/300x450/2d3748/fff?text=Poster+Indisponible'">
+                                <div class="poster-overlay">
+                                    <div class="rating-badge">
+                                        <i class="fas fa-star me-1"></i>
+                                        <span class="rating-value">{{ film.rating }}</span>
+                                    </div>
+                                    <div class="action-buttons">
+                                        <button class="btn-action" onclick="showRecommendations('{{ film.title }}')">
+                                            <i class="fas fa-lightbulb"></i> Similaires
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Informations du film -->
+                            <div class="movie-info">
+                                <h5 class="movie-title" title="{{ film.title }}">
+                                    {{ film.title }}
+                                </h5>
+                                
+                                <div class="movie-meta">
+                                    <span class="movie-year">
+                                        <i class="fas fa-calendar-alt me-1"></i>
+                                        {{ film.year }}
+                                    </span>
+                                    <span class="movie-id">
+                                        <i class="fas fa-hashtag me-1"></i>
+                                        ID: {{ film.movieId }}
+                                    </span>
+                                </div>
+                                
+                                <!-- Genres -->
+                                {% if film.genres %}
+                                <div class="genres-container">
+                                    {% for genre in film.genres[:3] %}
+                                    <span class="genre-tag">{{ genre }}</span>
+                                    {% endfor %}
+                                    {% if film.genres|length > 3 %}
+                                    <span class="genre-more">+{{ film.genres|length - 3 }}</span>
+                                    {% endif %}
+                                </div>
+                                {% endif %}
+                                
+                                <!-- Statistiques du modèle -->
+                                <div class="model-stats">
+                                    <div class="stat-item">
+                                        <small>Note norm.</small>
+                                        <div class="progress">
+                                            <div class="progress-bar" style="width: {{ film.mean_rating * 100 }}%"></div>
+                                        </div>
+                                        <small>{{ "%.3f"|format(film.mean_rating) }}</small>
+                                    </div>
+                                    <div class="stat-item">
+                                        <small>Votes norm.</small>
+                                        <div class="progress">
+                                            <div class="progress-bar" style="width: {{ film.nb_votes * 100 }}%"></div>
+                                        </div>
+                                        <small>{{ "%.3f"|format(film.nb_votes) }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5><i class="fas fa-film me-2"></i>FILMNOVA Clustering</h5>
+                    <p>Système de regroupement de films utilisant l'algorithme K-Means</p>
+                </div>
+                <div class="col-md-6">
+                    <div class="footer-info">
+                        <div class="info-item">
+                            <i class="fas fa-database"></i>
+                            <span>Dataset: MovieLens</span>
+                        </div>
+                        <div class="info-item">
+                            <i class="fas fa-brain"></i>
+                            <span>Algorithme: K-Means (k={{ model_info.n_clusters }})</span>
+                        </div>
+                        <div class="info-item">
+                            <i class="fas fa-code"></i>
+                            <span>Stack: Flask + Scikit-learn + Bootstrap</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2024 FILMNOVA – Clustering Intelligence</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal pour recommandations -->
+    <div class="modal fade" id="recommendationsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-lightbulb me-2"></i>
+                        <span id="modalMovieTitle"></span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="recommendationsList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
